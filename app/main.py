@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.db import mongo, neo4j_db, redis_db, elastic
+from app.routers import auth, users
+from app.services.bootstrap import ensure_admin
 
 
 @asynccontextmanager
@@ -10,6 +12,7 @@ async def lifespan(app: FastAPI):
     await neo4j_db.connect()
     await redis_db.connect()
     await elastic.connect()
+    await ensure_admin()
     yield
     await elastic.close()
     await redis_db.close()
@@ -17,8 +20,9 @@ async def lifespan(app: FastAPI):
     await mongo.close()
 
 
-app = FastAPI(title="Post System API", version="0.1.0", lifespan=lifespan)
-
+app = FastAPI(title="Post System API", version="0.2.0", lifespan=lifespan)
+app.include_router(auth.router)
+app.include_router(users.router)
 
 @app.get("/health", tags=["system"])
 async def health():

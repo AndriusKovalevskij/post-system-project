@@ -1,0 +1,46 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+
+from app.db import mongo, neo4j_db, redis_db, elastic
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await mongo.connect()
+    await neo4j_db.connect()
+    await redis_db.connect()
+    await elastic.connect()
+    yield
+    await elastic.close()
+    await redis_db.close()
+    await neo4j_db.close()
+    await mongo.close()
+
+
+app = FastAPI(title="Post System API", version="0.1.0", lifespan=lifespan)
+
+
+@app.get("/health", tags=["system"])
+async def health():
+    status = {}
+    try:
+        await mongo.client.admin.command("ping")
+        status["mongo"] = "ok"
+    except Exception as e:
+        status["mongo"] = f"error: {e}"
+    try:
+        await neo4j_db.get_driver().verify_connectivity()
+        status["neo4j"] = "ok"
+    except Exception as e:
+        status["neo4j"] = f"error: {e}"
+    try:
+        await redis_db.get_redis().ping()
+        status["redis"] = "ok"
+    except Exception as e:
+        status["redis"] = f"error: {e}"
+    try:
+        await elastic.get_es().info()
+        status["elasticsearch"] = "ok"
+    except Exception as e:
+        status["elasticsearch"] = f"error: {e}"
+    return status

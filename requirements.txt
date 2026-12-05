@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+pydantic-settings
+pymongo>=4.13
+neo4j>=5.20
+redis>=5.0
+elasticsearch[async]>=8.13,<9
+pyjwt
+bcrypt
+email-validator

@@ -16,8 +16,8 @@ async def connect():
     await driver.verify_connectivity()
     async with driver.session() as session:
         await session.run(
-            "CREATE CONSTRAINT terminal_id IF NOT EXISTS "
-            "FOR (t:Terminal) REQUIRE t.id IS UNIQUE"
+            "CREATE CONSTRAINT facility_id IF NOT EXISTS "
+            "FOR (f:Facility) REQUIRE f.id IS UNIQUE"
         )
 
 

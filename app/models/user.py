@@ -9,6 +9,7 @@ class Role(str, Enum):
     client = "client"
     courier = "courier"
     operator = "operator"
+    sorter = "sorter"
     admin = "admin"
 
 
@@ -22,7 +23,8 @@ class UserCreate(BaseModel):
 
 
 class StaffCreate(UserCreate):
-    role: Literal["courier", "operator"]
+    role: Literal["courier", "operator", "sorter"]
+    facility_id: str | None = None  # sorter: required (sorting centre). courier: optional home base
 
 
 class LoginRequest(BaseModel):
@@ -39,6 +41,7 @@ class UserOut(BaseModel):
     phone: str
     role: Role
     created_at: datetime
+    facility_id: str | None = None
 
 
 def to_out(doc: dict) -> UserOut:
@@ -51,4 +54,5 @@ def to_out(doc: dict) -> UserOut:
         phone=doc["phone"],
         role=doc["role"],
         created_at=doc["created_at"],
+        facility_id=doc.get("facility_id"),
     )

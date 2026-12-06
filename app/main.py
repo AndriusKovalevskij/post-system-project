@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from app.db import mongo, neo4j_db, redis_db, elastic
 from app.routers import auth, users
 from app.services.bootstrap import ensure_admin
+from app.routers import auth, users, network, lockers
 
 
 @asynccontextmanager
@@ -23,6 +24,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Post System API", version="0.2.0", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(users.router)
+app.include_router(network.router)
+app.include_router(lockers.router)
 
 @app.get("/health", tags=["system"])
 async def health():

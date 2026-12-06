@@ -20,7 +20,7 @@ async def connect():
     await db.lockers.create_index([("city", ASCENDING), ("address", ASCENDING)])
     await db.claims.create_index("user_id")
     await db.events.create_index([("type", ASCENDING), ("created_at", ASCENDING)])
-
+    await db.lockers.create_index("terminal_id")
 
 async def close():
     if client:

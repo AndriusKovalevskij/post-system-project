@@ -7,12 +7,21 @@ from app.db.mongo import get_db
 from app.deps import require_roles
 from app.models.user import Role, StaffCreate, UserOut, to_out
 from app.security import hash_password
+from app.services import network
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.post("", response_model=UserOut, status_code=201)
 async def create_staff(data: StaffCreate, admin: dict = Depends(require_roles(Role.admin))):
+    facility = None
+    if data.facility_id:
+        facility = await network.get_facility(data.facility_id)
+        if not facility:
+            raise HTTPException(422, "Facility not found")
+    if data.role == "sorter" and (not facility or facility["type"] != "sorting_center"):
+        raise HTTPException(422, "A sorter must be assigned to a sorting centre")
+
     doc = {
         "first_name": data.first_name,
         "last_name": data.last_name,
@@ -21,6 +30,7 @@ async def create_staff(data: StaffCreate, admin: dict = Depends(require_roles(Ro
         "phone": data.phone,
         "password_hash": await hash_password(data.password),
         "role": data.role,
+        "facility_id": data.facility_id,
         "created_at": datetime.now(timezone.utc),
     }
     try:

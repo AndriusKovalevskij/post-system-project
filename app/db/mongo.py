@@ -1,8 +1,7 @@
 from pymongo import AsyncMongoClient, ASCENDING
 from app.config import settings
 
-client: AsyncMongoClient | None = None
-
+client = AsyncMongoClient(settings.mongo_url, tz_aware=True)
 
 def get_db():
     return client[settings.mongo_db]
@@ -21,6 +20,9 @@ async def connect():
     await db.claims.create_index("user_id")
     await db.events.create_index([("type", ASCENDING), ("created_at", ASCENDING)])
     await db.lockers.create_index("terminal_id")
+    await db.parcels.create_index("recipient.phone_normalized")
+    await db.parcels.create_index("destination_terminal_id")
+    await db.parcels.create_index([("status", ASCENDING), ("created_at", -1)])
 
 async def close():
     if client:

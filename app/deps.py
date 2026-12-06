@@ -28,6 +28,16 @@ async def get_current_user(creds: HTTPAuthorizationCredentials = Depends(bearer)
     return user
 
 
+optional_bearer = HTTPBearer(auto_error=False)
+
+async def get_optional_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(optional_bearer),
+) -> dict | None:
+    if creds is None:
+        return None
+    return await get_current_user(creds)
+
+
 def require_roles(*roles: Role):
     async def checker(user: dict = Depends(get_current_user)) -> dict:
         if user["role"] not in [r.value for r in roles]:
@@ -42,7 +52,9 @@ def rate_limit(limit: int, seconds: int):
 
     async def checker(request: Request):
         ip = request.client.host if request.client else "unknown"
-        key = f"ratelimit:{request.url.path}:{ip}"
+        route = request.scope.get("route")
+        path = route.path if route else request.url.path  # "/tracking/{tracking_number}"
+        key = f"ratelimit:{path}:{ip}"
         r = get_redis()
         count = await r.incr(key)
         if count == 1:

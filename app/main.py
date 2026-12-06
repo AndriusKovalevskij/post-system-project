@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from app.db import mongo, neo4j_db, redis_db, elastic
 from app.routers import auth, users
 from app.services.bootstrap import ensure_admin
-from app.routers import auth, users, network, lockers
+from app.routers import auth, users, network, lockers, parcels
 
 
 @asynccontextmanager
@@ -26,6 +26,7 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(network.router)
 app.include_router(lockers.router)
+app.include_router(parcels.router)
 
 @app.get("/health", tags=["system"])
 async def health():

@@ -1,5 +1,11 @@
+import mimetypes
 from contextlib import asynccontextmanager
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.db import mongo, neo4j_db, redis_db, elastic
 from app.services.bootstrap import ensure_admin
@@ -23,7 +29,20 @@ async def lifespan(app: FastAPI):
     await mongo.close()
 
 
-app = FastAPI(title="Post System API", version="0.9.0", lifespan=lifespan)
+# Windows can map .js to text/plain, which browsers refuse for modules
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+
+app = FastAPI(title="Post System API", version="1.0.0", lifespan=lifespan)
+# The web UI is served by this same server (http://localhost:8000/), so it needs no CORS.
+# This is only for opening a copy of the UI from another local port during development.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://localhost:5173", "http://localhost:5500",
+                   "http://127.0.0.1:5500"],
+    allow_methods=["*"], allow_headers=["*"],
+)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(network.router)
@@ -34,6 +53,11 @@ app.include_router(reservations.router)
 app.include_router(search.router)
 app.include_router(claims.router)
 app.include_router(reports.router)
+
+@app.get("/", include_in_schema=False)
+async def root():
+    return RedirectResponse("/ui/")
+
 
 @app.get("/health", tags=["system"])
 async def health():
@@ -59,3 +83,8 @@ async def health():
     except Exception as e:
         status["elasticsearch"] = f"error: {e}"
     return status
+
+
+# Step 10: the web interface (plain HTML, CSS and JavaScript, no build step)
+if FRONTEND.is_dir():
+    app.mount("/ui", StaticFiles(directory=FRONTEND, html=True), name="ui")

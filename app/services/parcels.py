@@ -10,7 +10,7 @@ from pymongo.errors import DuplicateKeyError
 from app.db.mongo import get_db
 from app.db.redis_db import get_redis
 from app.models.parcel import ParcelCreate, ParcelOut
-from app.services import reservations
+from app.services import reservations, search
 from app.services.events import log_event
 from app.services.pricing import calculate_price
 
@@ -123,6 +123,7 @@ async def create_parcel(sender: dict, data: ParcelCreate, origin: dict, dest: di
         try:
             result = await get_db().parcels.insert_one(doc)
             doc["_id"] = result.inserted_id
+            await search.index_parcel(doc)  # Step 7: keep the search copy fresh
             await log_event("parcel_created", doc["sender_id"],
                             tracking_number=doc["tracking_number"], size=data.size,
                             origin=origin["id"], destination=dest["id"], price=doc["price"])
@@ -193,6 +194,7 @@ async def change_status(parcel: dict, new_status: str, actor_id: str,
 
     await get_redis().delete(f"tracking:{parcel['tracking_number']}")  # invalidate cache
     await reservations.sync_with_status(updated, new_status, actor_id)  # Step 6: compartment
+    await search.index_parcel(updated)  # Step 7: the status is searchable
     await log_event("status_changed", actor_id, tracking_number=parcel["tracking_number"],
                     from_status=current, to_status=new_status,
                     facility_id=facility["id"] if facility else None)

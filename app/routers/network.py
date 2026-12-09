@@ -8,7 +8,7 @@ from app.deps import get_current_user, require_roles
 from app.models.network import (FacilityCreate, FacilityOut, GraphOut, PathOut,
                                 RouteCreate, RouteOut)
 from app.models.user import Role
-from app.services import network
+from app.services import network, search
 
 router = APIRouter(tags=["network"])
 manager = require_roles(Role.operator, Role.admin)
@@ -27,8 +27,10 @@ async def invalidate_route_cache():
 
 @router.post("/facilities", response_model=FacilityOut, status_code=201)
 async def create_facility(data: FacilityCreate, user: dict = Depends(manager)):
-    return await network.create_facility(data.name, data.city, data.address,
-                                         data.type, data.processing_minutes)
+    f = await network.create_facility(data.name, data.city, data.address,
+                                      data.type, data.processing_minutes)
+    await search.index_facility(f)  # Step 7
+    return f
 
 
 @router.get("/facilities", response_model=list[FacilityOut])
@@ -54,6 +56,7 @@ async def close_facility(facility_id: str, user: dict = Depends(manager)):
     if not f:
         raise HTTPException(404, "Facility not found")
     await invalidate_route_cache()
+    await search.index_facility(f)  # Step 7
     return f
 
 
@@ -63,6 +66,7 @@ async def open_facility(facility_id: str, user: dict = Depends(manager)):
     if not f:
         raise HTTPException(404, "Facility not found")
     await invalidate_route_cache()
+    await search.index_facility(f)  # Step 7
     return f
 
 

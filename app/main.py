@@ -3,7 +3,9 @@ from fastapi import FastAPI
 
 from app.db import mongo, neo4j_db, redis_db, elastic
 from app.services.bootstrap import ensure_admin
-from app.routers import auth, users, network, lockers, parcels, logistics, reservations
+from app.routers import (auth, users, network, lockers, parcels, logistics, reservations,
+                         search)
+from app.services import search as search_service
 
 
 @asynccontextmanager
@@ -12,6 +14,7 @@ async def lifespan(app: FastAPI):
     await neo4j_db.connect()
     await redis_db.connect()
     await elastic.connect()
+    await search_service.backfill_if_empty()  # Step 7: fill empty search indexes
     await ensure_admin()
     yield
     await elastic.close()
@@ -20,7 +23,7 @@ async def lifespan(app: FastAPI):
     await mongo.close()
 
 
-app = FastAPI(title="Post System API", version="0.6.0", lifespan=lifespan)
+app = FastAPI(title="Post System API", version="0.7.0", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(network.router)
@@ -28,6 +31,7 @@ app.include_router(lockers.router)
 app.include_router(parcels.router)
 app.include_router(logistics.router)
 app.include_router(reservations.router)
+app.include_router(search.router)
 
 @app.get("/health", tags=["system"])
 async def health():

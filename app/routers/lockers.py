@@ -9,7 +9,7 @@ from app.db.mongo import get_db
 from app.deps import get_current_user, require_roles
 from app.models.network import LockerCreate, LockerOut, locker_out
 from app.models.user import Role
-from app.services import network
+from app.services import network, search
 
 router = APIRouter(prefix="/lockers", tags=["lockers"])
 manager = require_roles(Role.operator, Role.admin)
@@ -51,6 +51,7 @@ async def create_locker(data: LockerCreate, user: dict = Depends(manager)):
     }
     result = await get_db().lockers.insert_one(doc)
     doc["_id"] = result.inserted_id
+    await search.index_locker(doc, terminal["name"])  # Step 7
     return locker_out(doc)
 
 
@@ -82,3 +83,4 @@ async def delete_locker(locker_id: str, user: dict = Depends(manager)):
     result = await get_db().lockers.delete_one({"_id": oid})
     if result.deleted_count == 0:
         raise HTTPException(404, "Locker not found")
+    await search.delete_locker(locker_id)  # Step 7

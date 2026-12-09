@@ -75,7 +75,10 @@ async def get_locker(locker_id: str, user: dict = Depends(get_current_user)):
 
 @router.delete("/{locker_id}", status_code=204)
 async def delete_locker(locker_id: str, user: dict = Depends(manager)):
-    result = await get_db().lockers.delete_one({"_id": parse_id(locker_id)})
+    oid = parse_id(locker_id)
+    # Step 6: a locker with held or occupied compartments cannot be removed
+    if await get_db().reservations.find_one({"locker_id": locker_id, "live": True}):
+        raise HTTPException(409, "This locker has active reservations or parcels inside")
+    result = await get_db().lockers.delete_one({"_id": oid})
     if result.deleted_count == 0:
         raise HTTPException(404, "Locker not found")
-    # Later: refuse deletion while the locker has active reservations

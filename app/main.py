@@ -3,7 +3,7 @@ from fastapi import FastAPI
 
 from app.db import mongo, neo4j_db, redis_db, elastic
 from app.services.bootstrap import ensure_admin
-from app.routers import auth, users, network, lockers, parcels, logistics
+from app.routers import auth, users, network, lockers, parcels, logistics, reservations
 
 
 @asynccontextmanager
@@ -20,13 +20,14 @@ async def lifespan(app: FastAPI):
     await mongo.close()
 
 
-app = FastAPI(title="Post System API", version="0.5.0", lifespan=lifespan)
+app = FastAPI(title="Post System API", version="0.6.0", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(network.router)
 app.include_router(lockers.router)
 app.include_router(parcels.router)
 app.include_router(logistics.router)
+app.include_router(reservations.router)
 
 @app.get("/health", tags=["system"])
 async def health():

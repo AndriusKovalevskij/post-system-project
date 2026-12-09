@@ -30,6 +30,14 @@ async def connect():
     await db.dispatches.create_index("to_facility.id")
     await db.sorting_events.create_index([("facility_id", ASCENDING), ("at", -1)])
     await db.sorting_events.create_index("tracking_number")
+    # Step 6: reservations. UNIQUE only among live reservations (partial indexes), so old
+    # released/cancelled/expired ones never block a compartment or a parcel.
+    live = {"live": True}
+    await db.reservations.create_index([("locker_id", ASCENDING), ("compartment", ASCENDING)],
+                                       unique=True, partialFilterExpression=live)
+    await db.reservations.create_index("tracking_number", unique=True,
+                                       partialFilterExpression=live)
+    await db.reservations.create_index([("tracking_number", ASCENDING), ("created_at", -1)])
 
 async def close():
     if client:

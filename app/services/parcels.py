@@ -10,6 +10,7 @@ from pymongo.errors import DuplicateKeyError
 from app.db.mongo import get_db
 from app.db.redis_db import get_redis
 from app.models.parcel import ParcelCreate, ParcelOut
+from app.services import reservations
 from app.services.events import log_event
 from app.services.pricing import calculate_price
 
@@ -161,8 +162,10 @@ async def change_status(parcel: dict, new_status: str, actor_id: str,
     if new_status == "arrived_at_terminal":
         if not facility or facility["id"] != parcel["destination_terminal_id"]:
             raise HTTPException(422, "facility_id must be the destination terminal")
-    if new_status == "in_locker" and not parcel.get("locker_id"):
-        raise HTTPException(409, "This parcel has no locker selected")
+    if new_status == "in_locker":
+        if not parcel.get("locker_id"):
+            raise HTTPException(409, "This parcel has no locker selected")
+        await reservations.require_active(parcel)  # Step 6: a compartment must be held
 
     now = datetime.now(timezone.utc)
     entry = {
@@ -189,6 +192,7 @@ async def change_status(parcel: dict, new_status: str, actor_id: str,
         raise HTTPException(409, "The parcel status was changed by someone else. Reload and retry")
 
     await get_redis().delete(f"tracking:{parcel['tracking_number']}")  # invalidate cache
+    await reservations.sync_with_status(updated, new_status, actor_id)  # Step 6: compartment
     await log_event("status_changed", actor_id, tracking_number=parcel["tracking_number"],
                     from_status=current, to_status=new_status,
                     facility_id=facility["id"] if facility else None)

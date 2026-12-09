@@ -45,6 +45,13 @@ async def connect():
     await db.claims.create_index([("status", ASCENDING), ("created_at", -1)])
     await db.claims.create_index("tracking_number")
 
+    # Step 9: reports scan these by time
+    await db.users.create_index("created_at")
+    await db.parcels.create_index("created_at")
+    await db.events.create_index("created_at")
+    await db.sorting_events.create_index("facility_id")
+    await db.reservations.create_index("locker_id")
+
 async def close():
     if client:
         await client.close()

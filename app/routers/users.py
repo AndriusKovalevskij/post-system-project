@@ -8,6 +8,7 @@ from app.deps import require_roles
 from app.models.user import Role, StaffCreate, UserOut, to_out
 from app.security import hash_password
 from app.services import network
+from app.services.events import log_event
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -38,6 +39,7 @@ async def create_staff(data: StaffCreate, admin: dict = Depends(require_roles(Ro
     except DuplicateKeyError:
         raise HTTPException(status_code=409, detail="Email already registered")
     doc["_id"] = result.inserted_id
+    await log_event("staff_created", str(admin["_id"]), role=data.role, created_user_id=str(doc["_id"]))
     return to_out(doc)
 
 

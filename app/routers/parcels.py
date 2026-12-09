@@ -9,7 +9,7 @@ from app.models.parcel import (ParcelCreate, ParcelOut, ParcelStatus, StatusChan
                                TrackingOut, VisibilityChange)
 from app.models.user import Role
 from app.services import network, parcels
-from app.services.events import log_event
+from app.services.events import log_event, viewer_dimensions
 from app.services.logistics import LOGISTICS_STATUSES
 from app.services.pricing import MAX_WEIGHT
 from app.services.routing import get_route
@@ -123,7 +123,8 @@ async def track(tracking_number: str, user: dict | None = Depends(get_optional_u
     allowed = parcels.can_see_history(view["visibility"], view["sender_id"],
                                       view["recipient_phone"], user)
     await log_event("tracking_viewed", str(user["_id"]) if user else None,
-                    tracking_number=view["tracking_number"], history_visible=allowed)
+                    tracking_number=view["tracking_number"], history_visible=allowed,
+                    **await viewer_dimensions(user))  # Step 9: age group + sends/receives
     return TrackingOut(
         tracking_number=view["tracking_number"],
         status=view["status"],

@@ -9,7 +9,7 @@ def get_db():
 
 async def connect():
     global client
-    client = AsyncMongoClient(settings.mongo_url)
+    client = AsyncMongoClient(settings.mongo_url, tz_aware=True)
     await client.admin.command("ping")
     db = get_db()
     # Indexes
@@ -23,6 +23,13 @@ async def connect():
     await db.parcels.create_index("recipient.phone_normalized")
     await db.parcels.create_index("destination_terminal_id")
     await db.parcels.create_index([("status", ASCENDING), ("created_at", -1)])
+    # Step 5: logistics
+    await db.parcels.create_index("dispatch_id", sparse=True)
+    await db.dispatches.create_index([("status", ASCENDING), ("created_at", -1)])
+    await db.dispatches.create_index("from_facility.id")
+    await db.dispatches.create_index("to_facility.id")
+    await db.sorting_events.create_index([("facility_id", ASCENDING), ("at", -1)])
+    await db.sorting_events.create_index("tracking_number")
 
 async def close():
     if client:

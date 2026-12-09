@@ -134,7 +134,8 @@ async def create_parcel(sender: dict, data: ParcelCreate, origin: dict, dest: di
 # ---------- status change ----------
 
 async def change_status(parcel: dict, new_status: str, actor_id: str,
-                        facility: dict | None, note: str | None) -> dict:
+                        facility: dict | None, note: str | None,
+                        unset_fields: list[str] | None = None) -> dict:
     current = parcel["status"]
     allowed = TRANSITIONS[current]
     if new_status not in allowed:
@@ -176,9 +177,12 @@ async def change_status(parcel: dict, new_status: str, actor_id: str,
 
     # Optimistic concurrency: the update only applies if the status is still the one we
     # validated against. If two couriers act at once, the second gets a 409.
+    update = {"$set": changes, "$push": {"history": entry}}
+    if unset_fields:  # e.g. dispatch_id when a parcel leaves a batch (Step 5)
+        update["$unset"] = {f: "" for f in unset_fields}
     updated = await get_db().parcels.find_one_and_update(
         {"_id": parcel["_id"], "status": current},
-        {"$set": changes, "$push": {"history": entry}},
+        update,
         return_document=ReturnDocument.AFTER,
     )
     if not updated:

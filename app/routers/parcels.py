@@ -10,6 +10,7 @@ from app.models.parcel import (ParcelCreate, ParcelOut, ParcelStatus, StatusChan
 from app.models.user import Role
 from app.services import network, parcels
 from app.services.events import log_event
+from app.services.logistics import LOGISTICS_STATUSES
 from app.services.pricing import MAX_WEIGHT
 from app.services.routing import get_route
 
@@ -80,6 +81,10 @@ async def get_parcel(tracking_number: str, user: dict = Depends(get_current_user
 @router.patch("/parcels/{tracking_number}/status", response_model=ParcelOut)
 async def change_status(tracking_number: str, data: StatusChange,
                         user: dict = Depends(courier_staff)):
+    # Step 5: batches own these statuses. Couriers use dispatches; operators and admins
+    # may still correct a status by hand.
+    if data.status.value in LOGISTICS_STATUSES and user["role"] == "courier":
+        raise HTTPException(409, "Use dispatches (POST /dispatches) for this status")
     doc = await parcels.find_parcel(tracking_number)
     facility = None
     if data.facility_id:

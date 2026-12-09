@@ -38,6 +38,12 @@ async def connect():
     await db.reservations.create_index("tracking_number", unique=True,
                                        partialFilterExpression=live)
     await db.reservations.create_index([("tracking_number", ASCENDING), ("created_at", -1)])
+    # Step 8: claims. One LIVE (submitted/confirmed) claim per parcel, type and user.
+    await db.claims.create_index([("tracking_number", ASCENDING), ("type", ASCENDING),
+                                  ("user_id", ASCENDING)],
+                                 unique=True, partialFilterExpression=live)
+    await db.claims.create_index([("status", ASCENDING), ("created_at", -1)])
+    await db.claims.create_index("tracking_number")
 
 async def close():
     if client:
